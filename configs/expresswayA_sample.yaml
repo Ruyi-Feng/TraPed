@@ -6,8 +6,8 @@ site:
 
 window:
   target_fps: 10.0
-  t_input_s: 3.0          # 30 frames @ 10 Hz
-  t_horizon_s: 5.0        # 50 frames; ~100–150 m at highway speed, covers merge decisions
+  t_input_s: 8.0          # 80 frames @ 10 Hz
+  t_horizon_s: 6.0        # 60 future frames @ 10 Hz
   n_agents: 12
   stride_s: 1.0
   max_neighbor_m: 80.0
@@ -30,12 +30,13 @@ model:
   dropout: 0.1
 
 train:
-  batch_size: 32
+  batch_size: 4
   epochs: 25
   lr: 0.001
   weight_decay: 0.0001
   warmup_epochs: 2
   seed: 42
   amp: true
+  grad_accum: 16
 
 output_dir: outputs

@@ -1,0 +1,107 @@
+# EdgeVTP native single-trajectory baseline. Shared four-site 8 s -> 6 s cache.
+site:
+  name: MultiSiteRenminluV4
+  data_dir: .
+sites:
+- name: ExpresswayA
+  data_dir: D:/data/TrackAgentData/original_data_with_gt
+  trajectory_dir: .
+  csv_glob: 031822Pm*.csv
+  lanes_npy: ExpresswayALanes.npy
+  background: expresswayABackground.png
+  source_fps: 30.0
+  pixel_per_meter: null
+- name: FreewayD
+  data_dir: D:/data/TrackAgentData/original_data_with_gt
+  trajectory_dir: .
+  csv_glob: freewayD-*.csv
+  lanes_npy: FreewayDLanes.npy
+  background: freewayDBackground.png
+  source_fps: 30.0
+  pixel_per_meter: null
+- name: FreewayC
+  data_dir: F:/CitySim/FreewayC
+  trajectory_dir: Trajectories
+  csv_glob: FreewayC-*.csv
+  exclude_globs:
+  - metadata.csv
+  - ._*.csv
+  - '*_located.csv'
+  lanes_npy: FreewayCLanes.npy
+  background: freewayCbackground.png
+  source_fps: 30.0
+  pixel_per_meter: null
+- name: Renminlu
+  data_dir: E:/快速路论文/1.人民路入口stable
+  trajectory_dir: renminlu_eastbound_0572_0604/post/tracks_ozone
+  csv_glob: '*_stable_ozone.csv'
+  lanes_npy: C:/Users/User/WorkSpace/code/TraPed/outputs/renminlu_lane_preprocess/RenminluLanes.npy
+  background: 1.jpg
+  source_fps: 30.0
+  pixel_per_meter: 17.070062466340634
+window:
+  target_fps: 10.0
+  t_input_s: 8.0
+  t_horizon_s: 6.0
+  n_agents: 12
+  stride_s: 1.0
+  max_neighbor_m: 80.0
+  map_radius_m: 100.0
+  n_map_tokens: 48
+  n_pts_polyline: 20
+  savgol_window: 11
+  savgol_poly: 3
+split:
+  train: 0.7
+  val: 0.15
+  test: 0.15
+model:
+  n_modes: 1
+  structured_intent: false
+  edgevtp:
+    historical_steps: 80
+    radius: 30.0
+    residual_separation: true
+    num_heads: 2
+    num_layers: 2
+    feedforward_dim: 16
+    dropout: 0.2
+    reduction_ratio: 16
+train:
+  batch_size: 64
+  epochs: 80
+  lr: 0.01
+  weight_decay: 0.0005
+  warmup_epochs: 0
+  grad_clip: 5.0
+  num_workers: 0
+  seed: 42
+  max_windows: 80000
+  amp: false
+  grad_accum: 1
+  balance_sites: true
+  loss_endpoint_weight: 2.0
+  loss_regression_weight: 0.0
+  loss_diversity_weight: 0.0
+  loss_lateral_diversity_weight: 0.0
+  loss_lateral_diversity_margin: 1.5
+  loss_soft_cls_temp: 0.5
+  loss_winner_fde_weight: 0.5
+  loss_cls_weight: 1.0
+  loss_kl_weight: 0.0
+  loss_kl_free_bits: 0.0
+  loss_kl_warmup_epochs: 0
+  loss_confidence_regret_weight: 0.25
+  loss_smooth_weight: 0.0
+  loss_maneuver_weight: 0.0
+  loss_maneuver_threshold: 1.5
+  loss_intent_weight: 0.2
+  loss_style_weight: 0.1
+  loss_hypothesis_weight: 0.0
+  loss_structured_diversity_weight: 0.0
+  loss_physics_weight: 0.0
+  loss_map_weight: 0.0
+  loss_diversity_margin: 2.0
+  checkpoint_metric: minADE
+  early_stopping_patience: 20
+output_dir: outputs
