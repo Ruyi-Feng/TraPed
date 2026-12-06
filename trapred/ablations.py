@@ -1,4 +1,4 @@
-"""Named, reproducible ablation profiles for the MAT-v2 main model."""
+"""Named, reproducible ablation profiles for the MAT-CVAE model."""
 from __future__ import annotations
 
 from dataclasses import asdict
@@ -22,20 +22,6 @@ _FULL_MODEL = {
 ABLATION_PROFILES: dict[str, dict[str, dict[str, object]]] = {
     "full": {"model": _FULL_MODEL},
     "no_map": {"model": {**_FULL_MODEL, "use_map": False}},
-    "no_polyline_order": {
-        "model": {**_FULL_MODEL, "use_polyline_order": False},
-    },
-    "no_map_gate": {"model": {**_FULL_MODEL, "use_map_gate": False}},
-    "no_map_semantics": {
-        "model": {
-            **_FULL_MODEL,
-            "use_map_source_embedding": False,
-            "use_marking_embedding": False,
-        },
-    },
-    "no_marking_type": {
-        "model": {**_FULL_MODEL, "use_marking_embedding": False},
-    },
     "no_social_context": {
         "model": {**_FULL_MODEL, "use_social_context": False},
     },
@@ -43,30 +29,14 @@ ABLATION_PROFILES: dict[str, dict[str, dict[str, object]]] = {
     "no_cumulative_residual": {
         "model": {**_FULL_MODEL, "use_cumulative_residual": False},
     },
-    "standard_loss": {
-        "model": _FULL_MODEL,
-        "train": {
-            "loss_endpoint_weight": 1.0,
-            "loss_diversity_weight": 0.0,
-            "loss_soft_cls_temp": 0.0,
-            "loss_winner_fde_weight": 0.0,
+    "no_residual": {
+        "model": {
+            **_FULL_MODEL,
+            "use_cv_anchor": False,
+            "use_cumulative_residual": False,
         },
     },
 }
-
-# Default suite: full method, broad context removals, each MAT-v2 addition,
-# lane-marking semantics, motion decoding choices, and the enhanced objective.
-DEFAULT_ABLATIONS = (
-    "full",
-    "no_map",
-    "no_polyline_order",
-    "no_map_gate",
-    "no_marking_type",
-    "no_social_context",
-    "no_cv_anchor",
-    "no_cumulative_residual",
-    "standard_loss",
-)
 
 
 def apply_ablation(cfg: Cfg, profile: str) -> None:

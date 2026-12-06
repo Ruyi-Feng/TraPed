@@ -264,7 +264,11 @@ def extract_from_site(
     background_path: str | Path,
 ) -> List[LaneMarking]:
     polys = load_polygons_px(npy_path)
-    bg = cv2.imread(str(background_path))
+    # cv2.imread cannot reliably open non-ASCII Windows paths.  Decode bytes
+    # explicitly so sites stored under Chinese-named directories work too.
+    bg = cv2.imdecode(
+        np.fromfile(Path(background_path), dtype=np.uint8), cv2.IMREAD_COLOR
+    )
     if bg is None:
         raise FileNotFoundError(background_path)
     marks = extract_lane_markings(polys, bg)

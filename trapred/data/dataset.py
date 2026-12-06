@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import asdict
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -30,6 +31,34 @@ def _cache_paths(root: Path) -> Dict[str, Path]:
         "map_valid": root / "map_valid.npy",
         "meta": root / "meta.json",
     }
+
+
+def _validate_existing_cache(paths: Dict[str, Path], cfg: Cfg) -> None:
+    """Reject a cache built with a different temporal/data specification."""
+    try:
+        meta = json.loads(paths["meta"].read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise RuntimeError(
+            f"cache metadata is unreadable; rebuild with --force-cache: {exc}"
+        ) from exc
+
+    expected_window = asdict(cfg.window)
+    expected_sites = [site.name for site in cfg.site_configs]
+    mismatches = []
+    if meta.get("cache_version") != 3:
+        mismatches.append(
+            f"cache_version={meta.get('cache_version')!r}, expected 3"
+        )
+    if meta.get("window_config") != expected_window:
+        mismatches.append("window configuration changed")
+    if meta.get("configured_sites") != expected_sites:
+        mismatches.append("configured site list changed")
+    if mismatches:
+        raise RuntimeError(
+            "existing cache is incompatible ("
+            + "; ".join(mismatches)
+            + "); rebuild it explicitly with --force-cache/--force"
+        )
 
 
 def _discover_configured_site(site: SiteCfg):
@@ -204,6 +233,7 @@ def build_cache(cfg: Cfg, *, force: bool = False) -> Path:
     paths = _cache_paths(cache_dir)
     required = list(paths.values())
     if all(path.exists() for path in required) and not force:
+        _validate_existing_cache(paths, cfg)
         return cache_dir
     if force:
         for path in required:
@@ -268,7 +298,9 @@ def build_cache(cfg: Cfg, *, force: bool = False) -> Path:
         counts[row["split"]] = counts.get(row["split"], 0) + 1
         site_counts[row["site"]] = site_counts.get(row["site"], 0) + 1
     meta = {
-        "cache_version": 2,
+        "cache_version": 3,
+        "window_config": asdict(cfg.window),
+        "configured_sites": [site.name for site in cfg.site_configs],
         "n": len(rows),
         "capacity": capacity,
         "pixel_per_meter": ppm_summary,
@@ -310,6 +342,10 @@ class SceneDataset(Dataset):
         self.meta = meta
         self.split = split
         self.site = site
+        self.site_names = list(meta.get("configured_sites") or sorted({
+            row.get("site", "") for row in meta["rows"]
+        }))
+        self.site_to_index = {name: index for index, name in enumerate(self.site_names)}
 
     def __len__(self) -> int:
         return len(self.index)
@@ -317,6 +353,7 @@ class SceneDataset(Dataset):
     def __getitem__(self, idx: int):
         i = self.index[idx]
         return {
+            "site_index": torch.tensor(self.site_to_index[self.rows[i].get("site", "")], dtype=torch.long),
             "agents": torch.from_numpy(np.array(self.agents[i], copy=True)),
             "future": torch.from_numpy(np.array(self.future[i], copy=True)),
             "future_valid": torch.from_numpy(np.array(self.future_valid[i], copy=True)),

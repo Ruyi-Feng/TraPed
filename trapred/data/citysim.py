@@ -3,10 +3,19 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from fnmatch import fnmatch
+import os
 from pathlib import Path
+import sys
 from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
+
+# pandas probes optional PyArrow during import even though TraPed only reads CSV.
+# The PyArrow build in the target Windows environment can crash in arrow.dll,
+# especially when DataLoader workers start concurrently. Keep it out of these
+# processes by default; set TRAPRED_ENABLE_PYARROW=1 only if Arrow I/O is added.
+if os.environ.get("TRAPRED_ENABLE_PYARROW") != "1" and "pyarrow" not in sys.modules:
+    sys.modules["pyarrow"] = None
 import pandas as pd
 from scipy.signal import savgol_filter
 

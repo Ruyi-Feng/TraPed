@@ -5,11 +5,9 @@ import argparse
 import json
 from pathlib import Path
 
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 from torch.utils.data import DataLoader
 
+from fig.comparison.metric_charts import plot_checkpoint_comparison
 from trapred.config import load_config
 from trapred.data.dataset import SceneDataset, build_cache
 from trapred.models.factory import ARCHES, ckpt_path, load_model_from_ckpt
@@ -51,32 +49,16 @@ def main(argv: list[str] | None = None) -> int:
     rows["constant_velocity"] = {
         "minADE": cv["cvADE"], "minFDE": cv["cvFDE"],
         "mlADE": cv["cvADE"], "mlFDE": cv["cvFDE"],
-        "MR2": cv["cvMR2"], "MR5": float("nan"),
-        "cvADE": cv["cvADE"], "cvFDE": cv["cvFDE"], "cvMR2": cv["cvMR2"],
+        "MR2": cv["cvMR2"], "MR5": cv["cvMR5"],
+        "cvADE": cv["cvADE"], "cvFDE": cv["cvFDE"],
+        "cvMR2": cv["cvMR2"], "cvMR5": cv["cvMR5"],
     }
 
     out_json = cfg.out_path / f"compare_{args.split}.json"
     out_json.write_text(json.dumps(rows, indent=2), encoding="utf-8")
 
-    order = ["constant_velocity", "lstm", "transformer", "mat"]
-    names = [k for k in order if k in rows]
-    ade = [rows[k]["minADE"] for k in names]
-    fde = [rows[k]["minFDE"] for k in names]
-    fig, ax = plt.subplots(figsize=(7, 4))
-    x = range(len(names))
-    w = 0.35
-    ax.bar([i - w / 2 for i in x], ade, w, label="minADE", color="#2563eb")
-    ax.bar([i + w / 2 for i in x], fde, w, label="minFDE", color="#dc2626")
-    ax.set_xticks(list(x))
-    ax.set_xticklabels(names)
-    ax.set_ylabel("meters")
-    ax.set_title(f"5 s trajectory prediction — {args.split}")
-    ax.legend()
-    ax.grid(axis="y", alpha=0.3)
-    fig.tight_layout()
     png = cfg.out_path / f"compare_{args.split}.png"
-    fig.savefig(png, dpi=130)
-    plt.close(fig)
+    plot_checkpoint_comparison(rows, ds.future.shape[1] * dt, args.split, png)
     print("wrote", out_json)
     print("wrote", png)
     return 0

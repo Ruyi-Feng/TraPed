@@ -42,6 +42,11 @@ def batch_metrics(out: dict, future: torch.Tensor, future_valid: torch.Tensor) -
     min_fde = fde.min(axis=-1)
     ml_ade = ade[b, k_ml]
     ml_fde = fde[b, k_ml]
+    # ADE- and FDE-optimal candidates need not be the same trajectory.  Keep
+    # both hit rates so selector quality is not inferred from mlFDE alone.
+    best_ade = ade.argmin(axis=-1)
+    best_fde = fde.argmin(axis=-1)
+    selected_fde_rank = (fde < ml_fde[:, None]).sum(axis=-1) + 1
     return {
         "minADE": float(min_ade.mean()),
         "minFDE": float(min_fde.mean()),
@@ -53,7 +58,9 @@ def batch_metrics(out: dict, future: torch.Tensor, future_valid: torch.Tensor) -
         "top5FDE": float(fde5.mean()),
         "selectionGapADE": float((ml_ade - min_ade).mean()),
         "selectionGapFDE": float((ml_fde - min_fde).mean()),
-        "oracleModeRate": float((k_ml == ade.argmin(axis=-1)).mean()),
+        "oracleModeRate": float((k_ml == best_ade).mean()),
+        "oracleFDEModeRate": float((k_ml == best_fde).mean()),
+        "selectedFDERank": float(selected_fde_rank.mean()),
         "MR2": float((fde.min(axis=-1) > 2.0).mean()),
         "MR5": float((fde.min(axis=-1) > 5.0).mean()),
     }
@@ -68,4 +75,5 @@ def cv_metrics(cv_pred: torch.Tensor, future: torch.Tensor, future_valid: torch.
         "cvADE": float(ade.mean()),
         "cvFDE": float(fde.mean()),
         "cvMR2": float((fde[:, 0] > 2.0).mean()),
+        "cvMR5": float((fde[:, 0] > 5.0).mean()),
     }
