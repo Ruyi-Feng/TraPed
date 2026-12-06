@@ -1,0 +1,20 @@
+{
+  "repository": "https://github.com/SeungjinStevenKim/EdgeVTP",
+  "commit": "0157edb7da5405d0afad969ab1052f5017dd8277",
+  "license": "Apache-2.0",
+  "source_sha256": {
+    "utils/network.py": "fa3bbd624af0cd261e16976ff3960af7038edecd040a374407dcffa0d6af5377",
+    "utils/gin_conv2.py": "a1fc5ca855b9fce76776bae43c0cb9a6e7b5d848744a516699221f2d353acef3",
+    "utils/bezier.py": "24a9c9e62c0159a2f39238f968db98fc8c833cab291f1e3975b3835e914d4879",
+    "utils/util.py": "35f975cd0bc3a0c14f27cbea69d39bb36d1b448af5deb248e2f53e0b1557ba65"
+  },
+  "modifications": [
+    "Extract vehicle one-shot Bezier path and supporting classes. Preserve network parameter names and forward order.",
+    "Use package-relative imports.",
+    "Replace PyG additive GIN propagation with equivalent native PyTorch index_add and float32 accumulation under AMP.",
+    "TraPed adapter supplies complete observed tracks, per-scene radius graphs and focal-only masked squared position loss.",
+    "Keep native deterministic K=1 output. No multimodal head, TCN or proposed-model modules are added. The pinned upstream network does not implement the TCN flag.",
+    "Correct GINN3_ve reshape to preserve node rows instead of mixing unrelated scenes and batch entries.",
+    "For singleton training batches, CBAM BatchNorm uses stored running statistics."
+  ]
+}

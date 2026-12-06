@@ -1,15 +1,26 @@
-from trapred.models.baselines import AgentLSTM, AgentTransformer
+from trapred.models.baselines import AgentCVAE, AgentLSTM, AgentTransformer
+from trapred.models.naive_baselines import LSTMNaive, TransformerNaive
+from trapred.models.sota_baselines import HiVTAdapted, LaneGCNAdapted
+from trapred.models.qcnet import QCNetAdapted
+from trapred.models.edgevtp import EdgeVTPAdapted
+from trapred.models.tamba import TambaAdapted
 from trapred.models.factory import ARCHES, build_model
 from trapred.models.losses import multimodal_loss
 from trapred.models.mat import MapAwareAgentTransformer, constant_velocity
-from trapred.models.mat_v2 import MapAwareAgentTransformerV2
 
 __all__ = [
     "ARCHES",
+    "AgentCVAE",
     "AgentLSTM",
     "AgentTransformer",
+    "TransformerNaive",
+    "LSTMNaive",
+    "LaneGCNAdapted",
+    "HiVTAdapted",
+    "QCNetAdapted",
+    "EdgeVTPAdapted",
+    "TambaAdapted",
     "MapAwareAgentTransformer",
-    "MapAwareAgentTransformerV2",
     "build_model",
     "constant_velocity",
     "multimodal_loss",

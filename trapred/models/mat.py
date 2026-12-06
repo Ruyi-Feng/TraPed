@@ -38,7 +38,7 @@ class MapAwareAgentTransformer(nn.Module):
         n_modes: int = 6,
         dropout: float = 0.1,
         ffn_mult: int = 4,
-        max_t: int = 64,
+        max_t: int = 128,
         dt: float = 0.1,
     ) -> None:
         super().__init__()
@@ -86,13 +86,20 @@ class MapAwareAgentTransformer(nn.Module):
         self.scale_head = MLP([d_model, d_model, t_out * 2])
         self.pi_head = nn.Linear(d_model, 1)
         last = self.traj_head.net[-1]
-        nn.init.zeros_(last.weight)
+        # Break exact mode symmetry while keeping the initial prediction very
+        # close to the constant-velocity anchor.
+        nn.init.normal_(last.weight, std=1.0e-3)
         nn.init.zeros_(last.bias)
 
     def forward(self, batch: dict) -> dict:
         agents = batch["agents"]                    # [B, N, T, F]
         map_pts = batch["map_pts"]                  # [B, M, P, 4]
         b, n, t, _ = agents.shape
+        if t > self.time_pe.size(1):
+            raise ValueError(
+                f"history has {t} steps, model supports at most "
+                f"{self.time_pe.size(1)}"
+            )
         valid_t = agents[..., IDX_VALID] > 0.5      # [B, N, T]
         agent_ok = valid_t.any(dim=-1)              # [B, N]
         map_ok = batch["map_valid"] > 0.5           # [B, M]

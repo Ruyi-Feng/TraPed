@@ -1,18 +1,12 @@
-"""Second-generation map-aware trajectory Transformer.
-
-Compared with the original MAT, this version preserves point order inside each
-map polyline, uses gated agent-to-map attention, and predicts cumulative motion
-residuals over a constant-velocity anchor for smoother trajectories.
-"""
+"""Shared order-aware map and agent encoder used by generative TraPed models."""
 from __future__ import annotations
 
 import torch
 import torch.nn as nn
-import torch.nn.functional as F
 
 from trapred.data.map_tokens import N_MARK, N_SRC
 from trapred.data.windows import F_A, IDX_VALID
-from trapred.models.mat import MLP, constant_velocity
+from trapred.models.mat import MLP
 
 
 class PolylineEncoder(nn.Module):
@@ -94,8 +88,12 @@ class GatedMapBlock(nn.Module):
         return x + self.ffn(self.out_norm(x))
 
 
-class MapAwareAgentTransformerV2(nn.Module):
-    """Order-aware map encoder plus gated social/map fusion."""
+class MapAwareAgentBackbone(nn.Module):
+    """Order-aware map encoder plus gated social/map fusion.
+
+    This is not a standalone prediction architecture. The generative model
+    owns trajectory generation and mode scoring.
+    """
 
     def __init__(
         self,
@@ -110,7 +108,7 @@ class MapAwareAgentTransformerV2(nn.Module):
         n_modes: int = 8,
         dropout: float = 0.1,
         ffn_mult: int = 4,
-        max_t: int = 64,
+        max_t: int = 128,
         dt: float = 0.1,
         ablation: dict[str, bool] | None = None,
     ) -> None:
@@ -131,7 +129,7 @@ class MapAwareAgentTransformerV2(nn.Module):
         }
         unknown = set(ablation or {}) - set(flags)
         if unknown:
-            raise ValueError(f"unknown MAT-v2 ablation flags: {sorted(unknown)}")
+            raise ValueError(f"unknown map-backbone ablation flags: {sorted(unknown)}")
         flags.update(ablation or {})
         self.ablation = flags
         dim_ff = d_model * ffn_mult
@@ -195,7 +193,10 @@ class MapAwareAgentTransformerV2(nn.Module):
         self.step_head = MLP([d_model, d_model, t_out * 2], dropout)
         self.scale_head = MLP([d_model, d_model, t_out * 2], dropout)
         self.pi_head = nn.Linear(d_model, 1)
-        nn.init.zeros_(self.step_head.net[-1].weight)
+        # Preserve the CV/structured anchor at startup but avoid an exactly
+        # symmetric multimodal output, where distance-based diversity has a
+        # zero subgradient and cannot separate the candidates.
+        nn.init.normal_(self.step_head.net[-1].weight, std=1.0e-3)
         nn.init.zeros_(self.step_head.net[-1].bias)
 
     def encode_scene(
@@ -204,6 +205,11 @@ class MapAwareAgentTransformerV2(nn.Module):
         """Return agents, fused agent states, decoder memory and its padding mask."""
         agents = batch["agents"]
         b, n, t, _ = agents.shape
+        if t > self.time_pe.size(1):
+            raise ValueError(
+                f"history has {t} steps, model supports at most "
+                f"{self.time_pe.size(1)}"
+            )
         valid_t = agents[..., IDX_VALID] > 0.5
         agent_ok = valid_t.any(dim=-1)
 
@@ -253,27 +259,3 @@ class MapAwareAgentTransformerV2(nn.Module):
             context = h
             context_pad = agent_pad
         return agents, h, context, context_pad
-
-    def forward(self, batch: dict) -> dict:
-        agents, h, context, context_pad = self.encode_scene(batch)
-        b = agents.size(0)
-        query = self.mode_q.expand(b, -1, -1) + h[:, :1]
-        query = self.decoder(query, context, memory_key_padding_mask=context_pad)
-
-        step_residual = self.step_head(query).view(
-            b, self.n_modes, self.t_out, 2
-        )
-        residual = (
-            step_residual.cumsum(dim=2)
-            if self.ablation["use_cumulative_residual"] else step_residual
-        )
-        if self.ablation["use_cv_anchor"]:
-            residual = residual + constant_velocity(
-                agents, self.t_out, self.dt
-            ).unsqueeze(1)
-        traj = residual
-        scale = F.softplus(
-            self.scale_head(query).view(b, self.n_modes, self.t_out, 2)
-        ) + 0.1
-        pi = self.pi_head(query).squeeze(-1)
-        return {"traj": traj, "scale": scale, "pi": pi}

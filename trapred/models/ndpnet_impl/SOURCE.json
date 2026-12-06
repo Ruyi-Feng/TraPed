@@ -1,0 +1,17 @@
+{
+  "repository": "https://github.com/HuaHu-yizhou/NDPNet",
+  "commit": "814544e98171f2bd1e27e63f99aa4ba6794f05ab",
+  "checkout": "ref_code\\upstream\\NDPNet",
+  "license": "Apache-2.0",
+  "scope": "full shallow source checkout",
+  "files": {
+    "modules/NDPNet_agent_encoder.py": "agent_encoder.py",
+    "modules/NDPNet_map_encoder.py": "map_encoder.py",
+    "modules/NDPNet_decoder.py": "decoder.py",
+    "layers/fourier_embedding.py": "fourier_embedding.py",
+    "layers/mlp_layer.py": "mlp_layer.py",
+    "layers/attention_layer.py": "attention_layer.py",
+    "utils/weight_init.py": "weight_init.py",
+    "losses/von_mises_nll_loss.py": "von_mises_nll_loss.py"
+  }
+}
