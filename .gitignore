@@ -9,6 +9,11 @@ __pycache__/
 # Distribution / packaging
 .Python
 build/
+data/
+tmp/
+archive/
+fig/
+docs/
 develop-eggs/
 dist/
 downloads/
