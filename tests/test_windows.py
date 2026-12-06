@@ -10,6 +10,13 @@ from trapred.data.map_tokens import SiteMap
 from trapred.data.windows import WindowBuilder, F_A, IDX_VALID
 
 
+def test_default_window_is_8s_history_and_6s_future():
+    builder = WindowBuilder(WindowCfg(), source_fps=30.0)
+    assert builder.fps == 10.0
+    assert builder.t_in == 80
+    assert builder.t_out == 60
+
+
 def _track(cid, n, x0, y0, vx, dt=1 / 30):
     frames = np.arange(n, dtype=np.int64)
     t = frames * dt
