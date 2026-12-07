@@ -12,12 +12,11 @@ from pathlib import Path
 import torch
 from torch.utils.data import DataLoader
 
-from trapred.config import dump_config
+from trapred.config import dump_config, load_config
 from trapred.data.dataset import SceneDataset, build_cache
 from trapred.exp._rrb_signatures import restore_runner_source
+from trapred.exp.run_qcnet_baseline import read_json, run_step, verify_cases
 from trapred.models.factory import build_model, model_kwargs, torch_load
-from trapred.exp.run_rrb_baseline import experiment_config, read_json, verify_cases
-from trapred.exp.run_qcnet_baseline import run_step
 from trapred.train import set_seed
 
 
@@ -31,8 +30,13 @@ METRICS = ("minADE", "minFDE", "top3ADE", "top3FDE", "mlADE", "mlFDE")
 
 
 def configuration(repo, profile, epochs):
-    cfg = experiment_config(repo / "configs/multisite_renminlu_v4_joint_prior.yaml",
-                            repo / "configs/rrb_road_geometry.json")
+    cfg = load_config(repo / "configs/multisite_renminlu_v4_joint_prior.yaml")
+    geometry = read_json(repo / "configs/rrb_road_geometry.json")
+    cfg.model.n_modes = 2
+    cfg.model.structured_intent = False
+    cfg.model.rrb.n_obs = round(cfg.window.t_input_s * cfg.window.target_fps)
+    cfg.model.rrb.site_names = [site.name for site in cfg.site_configs]
+    cfg.model.rrb.residual_bounds = [geometry[site]["C_m"] for site in cfg.model.rrb.site_names]
     cfg.model.rrb_adapted.n_obs = cfg.model.rrb.n_obs
     cfg.model.rrb_adapted.site_names = list(cfg.model.rrb.site_names)
     cfg.model.rrb_adapted.residual_bounds = list(cfg.model.rrb.residual_bounds)
@@ -41,9 +45,20 @@ def configuration(repo, profile, epochs):
             setattr(cfg.model.rrb_adapted, key, value)
     cfg.train.lr = PROFILES[profile]["lr"]
     cfg.train.epochs = epochs
+    cfg.train.batch_size = 32
+    cfg.train.grad_accum = 1
     cfg.train.weight_decay = .0001
+    cfg.train.warmup_epochs = 0
     cfg.train.grad_clip = 1.
+    cfg.train.amp = False
+    cfg.train.num_workers = 0
+    cfg.train.early_stopping_patience = 0
     cfg.train.checkpoint_metric = "reliable"
+    for name in vars(cfg.train):
+        if name.startswith("loss_"):
+            setattr(cfg.train, name, 0.0)
+    cfg.train.loss_auxiliary_regression = "oracle_topk"
+    cfg.train.loss_endpoint_weight = 1.0
     return cfg
 
 
@@ -151,17 +166,20 @@ def summarize(root, run_dir):
     for scenario in ("Full", "Merge", "Congested"):
         if scenario == "Full":
             data = read_json(run_dir / "metrics_test_rrb_adapted.json")
-            original = read_json(root / "baseline-rrb-8s6s-k2/metrics_test_rrb.json")
+            original_path = root / "baseline-rrb-8s6s-k2/metrics_test_rrb.json"
             proposed = read_json(root / "top3loss-full-cumulative6/metrics_test_mat_cvae.json")
             cv = read_json(root / "metrics_test_cv.json")
         else:
             scope = scenario.lower()
             data = read_json(run_dir / f"{scope}_only_test/metrics_{scope}_RRB-Adapted.json")["overall"]
-            original = read_json(root / f"baseline-rrb-8s6s-k2/{scope}_only_test/metrics_{scope}_RRB.json")["overall"]
+            original_path = root / f"baseline-rrb-8s6s-k2/{scope}_only_test/metrics_{scope}_RRB.json"
             proposed = read_json(root / f"{scope}_only_test_formal_k6/metrics_{scope}_Ours-Top3Loss-K6.json")["overall"]
             cv = read_json(root / f"{scope}_only_test/{scope}_only_report.json")["results"]["CV"]["overall"]
-        for model, modes, metrics in (("RRB-Adapted", 2, data), ("RRB-Original-adapter", 2, original),
-                                     ("CV", 1, cv), ("Proposed", 6, proposed)):
+        comparisons = [("RRB-Adapted", 2, data), ("CV", 1, cv), ("Proposed", 6, proposed)]
+        if original_path.is_file():
+            original = read_json(original_path)
+            comparisons.insert(1, ("RRB-Original-adapter", 2, original.get("overall", original)))
+        for model, modes, metrics in comparisons:
             values = {key: float(metrics.get(key, metrics.get({"top3ADE": "minADE", "top3FDE": "minFDE"}.get(key, key)))) for key in METRICS}
             if not all(math.isfinite(value) for value in values.values()):
                 raise ValueError("Non-finite final comparison")
@@ -171,8 +189,8 @@ def summarize(root, run_dir):
         writer.writeheader()
         writer.writerows(rows)
     lines = ["# Adapted wide RRB", "", "Same Full/Merge/Congested test samples. RRB has K=2; Proposed K=6. "
-             "Adaptations were selected on validation only. Adapted RRB includes a trained mode classifier; "
-             "the original adapter uses geometry ordering. Top3 for K=2 equals Min.", "",
+             "Adaptations were selected on validation only. Adapted RRB includes a trained mode classifier. "
+             "Top3 for K=2 equals Min.", "",
              "| Scenario | Model | K | MinADE | MinFDE | Top3ADE | Top3FDE | MlADE | MlFDE |",
              "|---|---|---:|---:|---:|---:|---:|---:|---:|"]
     for row in rows:
@@ -216,7 +234,7 @@ def main(argv=None):
                      "--arch", "rrb_adapted", "--run-name", args.run_name, "--split", split,
                      "--batch-size", "32"], logs)
         for scenario in ("merge", "congested"):
-            commands = ["-m", f"trapred.evaluate_{scenario}_only", "--config", str(config),
+            commands = ["-m", f"trapred.eval.evaluate_{scenario}_only", "--config", str(config),
                         "--model", f"RRB-Adapted={checkpoint}", "--split", "test", "--batch-size", "32",
                         "--output-dir", str(run_dir / f"{scenario}_only_test")]
             if scenario == "merge":

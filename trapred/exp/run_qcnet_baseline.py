@@ -88,7 +88,7 @@ def verify_cases(root, run_dir, scenario):
     with reference.open(encoding="utf-8-sig", newline="") as handle:
         expected_rows = list(csv.DictReader(handle))
     if actual_rows != expected_rows:
-        raise ValueError(f"{scenario}: QCNet case manifest differs from baseline cases")
+        raise ValueError(f"{scenario}: case manifest differs from the shared test cases")
     print(f"[aligned] {scenario}: {len(actual_rows)} identical cases", flush=True)
 
 
@@ -254,7 +254,7 @@ def main(argv=None):
             report_path = scope_dir / f"{scenario}_only_report.json"
             if args.reevaluate or not valid_metrics(metrics_path, nested=True) or not report_path.is_file():
                 scope_args = [
-                    "-m", f"trapred.evaluate_{scenario}_only", "--config", str(config),
+                "-m", f"trapred.eval.evaluate_{scenario}_only", "--config", str(config),
                     "--split", "test", "--model", f"QCNet={checkpoint}",
                     "--attention-backend", "math", "--output-dir", str(scope_dir),
                 ]

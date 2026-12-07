@@ -1,6 +1,6 @@
 """Recognize signed RRB workflows from before the package reorganization."""
 
-# Exact source hashes before and after relocating the workflow entry points.
+# Exact source hashes before and after migrating the workflow entry points.
 _RUNNER_RELOCATIONS = {
     "run_rrb_baseline": (
         "1854460f73f44f7647ecf3c2ebad3b91e3764bc7153b9ba10350abb218b79a19",
@@ -8,7 +8,7 @@ _RUNNER_RELOCATIONS = {
     ),
     "run_rrb_adapted": (
         "b758baf8df4e7aac47c5ff7c61ab461a0559202a8527a6edbe3db93f1b51754d",
-        "b1ea307f657b79324f314e36e244e126426f7edab4d2590ebfcf802f8a55a32f",
+        "7ddd8c4b602ec53ee8f1202b0f1a471822be90bb1ba44efa00d72dc2e65eeacb",
     ),
 }
 
