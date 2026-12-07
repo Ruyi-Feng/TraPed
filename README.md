@@ -1,6 +1,8 @@
 # Enhancing the accuracy and computational efficiency of vehicle trajectory prediction through cumulative motion residual decoding
 
-TraPed predicts six candidate vehicle trajectories from motion history, neighboring vehicles, and road geometry. A lightweight decoder predicts motion corrections for successive time intervals and accumulates them on a constant-velocity reference. The model generates all candidates in one pass, learns from multiple candidates during training, and uses uncertainty-aware scoring to select a forecast. The full model has 2.04 million parameters.
+Trajectory prediction in highly interactive scenarios, such as merge congested traffic conditions, is strongly related to vehicle trajectory planning and safety assurance. These scenarios are highly variable, thus requiring a high degree of real-time performance in trajectory prediction. Current models that accommodate complex scenarios inevitably complicate model modules and sacrifice computational efficiency.
+
+The TraPed prediction model uses a lightweight decoder to predict motion corrections over consecutive time intervals and accumulates them onto a uniform reference value. Simultaneously, this decoder generates six candidate vehicle trajectories based on motion history, neighboring vehicles, and road geometry. The model generates all candidate trajectories at once, learns multiple candidate trajectories during training, and uses an uncertainty-aware scoring system to select the prediction result. It outperforms current well-known trajectory prediction models in complex interactive scenarios. It also brings a speedup of **2.45× to 9.39×**. The complete model only contains 2.04 million parameters.
 
 ## Model performance
 
@@ -43,6 +45,10 @@ The FP32 evaluation uses 8 s of history to predict 6 s of motion at 10 Hz. The f
 Renminlu uses Ozone trajectory CSVs (see [Ozone trajectory data format](https://github.com/ZhilingResearch/Ozone/wiki/TrajectoryDataFormat)). ExpresswayA, FreewayC, and FreewayD use CitySim trajectory CSVs. Each row describes one vehicle in one frame. The Ozone input includes `frameNum`, `carId`, `laneId`, the vehicle center, and four bounding-box corners in both pixels and metres. The CitySim reader accepts the corresponding CitySim field names and converts coordinates to metres. Lane geometry is provided separately as NumPy `.npy` polygons.
 
 Set the local data and map paths in [`configs/multisite_renminlu_v4_joint_prior.yaml`](configs/multisite_renminlu_v4_joint_prior.yaml). For Renminlu, place `line_pos.npy` and the reference image in the configured site directory so the preparation script can build the lane polygons. The shared cache resamples the recordings to 10 Hz and contains 75,979 windows across train, validation, and test.
+
+Ubiquitous Traffic Eye data is available for [download on UTE](http://seutraffic.com/#/download). If you are interested in using this data, please cite our paper [Ubiquitous Traffic Eyes: trajectory dataset focus on multiple traffic states and state transition on urban expressways](https://www.tandfonline.com/doi/abs/10.1080/19427867.2025.2559276).
+
+CitySim data can be obtained through existing email applications or by registering online on the [Ozone website](https://ozone.zhilingtech.com/).
 
 ## Training and testing
 
